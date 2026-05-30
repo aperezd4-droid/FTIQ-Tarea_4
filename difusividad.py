@@ -40,6 +40,37 @@ def calcular_difusividad_slattery_bird_estricto(T, P_bar, M_A, M_B, Tc_A, Tc_B, 
 
 
 # =====================================================================
+# 🛠️ FUNCIONES MATEMÁTICAS - MÉTODO 2 (Hirschfelder-Bird-Spotz)
+# =====================================================================
+
+# =====================================================================
+# 🛠️ FUNCIONES MATEMÁTICAS - MÉTODO 2 (Chen y Othmer, 1962)
+# =====================================================================
+
+def calcular_difusividad_chen_othmer(T, P_bar, M_A, M_B, T_cA, T_cB, V_cA, V_cB):
+    """
+    Calcula D_AB usando la correlación de Chen y Othmer (1962).
+    """
+    # Presión convertida a atmósferas
+    P_atm = P_bar / 1.01325 
+    
+    # 1. Numerador
+    numerador = 0.43 * ((T / 100.0)**1.81) * math.sqrt((1.0 / M_A) + (1.0 / M_B))
+    
+    # 2. Términos del denominador para visualización en tabla
+    term_Tc = ((T_cA * T_cB) / 10000.0)**0.1405
+    term_Vc = ((V_cA / 100.0)**0.4 + (V_cB / 100.0)**0.4)**2
+    
+    # Denominador completo
+    denominador = P_atm * term_Tc * term_Vc
+    
+    # 3. Resultado final D_AB
+    D_AB = numerador / denominador
+    
+    return D_AB, term_Tc, term_Vc, numerador, denominador
+
+
+# =====================================================================
 # CONFIGURACIÓN DE LA PÁGINA (UI)
 # =====================================================================
 st.set_page_config(page_title="Simulador de Difusividad Másica", layout="wide")
@@ -69,7 +100,8 @@ if seccion == "💨 Coke Oven Gas":
         'M (g/mol)': [2.016, 16.043, 28.01, 44.009, 28.014, 28.054, 30.07, 42.08, 34.081],
         'y_i': [0.55, 0.25, 0.06, 0.03, 0.04, 0.02, 0.015, 0.005, 0.03],
         'T_c (K)': [33.145, 190.564, 132.86, 304.1282, 126.192, 282.35, 305.322, 364.211, 373.1],
-        'P_c (bar)': [13.68, 45.99, 34.99, 73.83, 34.0, 50.4, 48.72, 46.65, 89.63]
+        'P_c (bar)': [13.68, 45.99, 34.99, 73.83, 34.0, 50.4, 48.72, 46.65, 89.63],
+        'V_c (cm3/mol)': [64.2, 98.6, 93.1, 94.0, 89.2, 131.0, 145.5, 181.0, 97.7] # Volúmenes críticos V_c
     }
     df_comp = pd.DataFrame(datos_componentes)
     componentes = df_comp['Componente'].tolist()
@@ -77,8 +109,8 @@ if seccion == "💨 Coke Oven Gas":
     # ==========================================
     # 2. PESTAÑAS (TABS) DE TRABAJO
     # ==========================================
-    tab1, tab2, tab3 = st.tabs(["📊 Método 1: Slattery-Bird (Paper)", "📈 Método 2: (Por definir)", "🧩 Regla de Mezclado"])
-    
+    tab1, tab2, tab3 = st.tabs(["📊 Método 1: Slattery-Bird", "📈 Método 2: Chen-Othmer", "🧩 Regla de Mezclado"])    
+
     # --- PESTAÑA MÉTODO 1 (Slattery-Bird) ---
     with tab1:
         st.subheader("Cálculo de Difusividad Binaria ($D_{AB}$) - Método de Slattery-Bird (1958)")
@@ -136,10 +168,54 @@ if seccion == "💨 Coke Oven Gas":
             df_resultados_comp = pd.DataFrame(resultados_comp)
             st.dataframe(df_resultados_comp, use_container_width=True, hide_index=True)
 
-    # --- PESTAÑA MÉTODO 2 ---
+    # --- PESTAÑA MÉTODO 2 (Chen y Othmer) ---
     with tab2:
-        st.subheader("Segundo Método (Pendiente)")
-        st.info("A la espera de los datos del segundo método.")
+        st.subheader("Cálculo de Difusividad Binaria ($D_{AB}$) - Método Chen y Othmer (1962)")
+        st.markdown(f"**Condiciones actuales:** Temperatura = `{T} K` | Presión = `{P} bar`")
+        
+        with st.expander("📖 Ver fórmula de Chen y Othmer"):
+            st.latex(r"""
+            D_{AB} = \frac{0.43 \left(\frac{T}{100}\right)^{1.81} \left(\frac{1}{M_A}+\frac{1}{M_B}\right)^{1/2}}{P\,\left(\frac{T_{cA}T_{cB}}{10^4}\right)^{0.1405} \left[ \left(\frac{V_{cA}}{100}\right)^{0.4} + \left(\frac{V_{cB}}{100}\right)^{0.4} \right]^2}
+            """)
+            st.markdown("*Donde $P$ se opera en atmósferas, $T$ y $T_c$ en K, y $V_c$ en $cm^3/mol$.*")
+            
+        st.markdown("---")
+        
+        for comp_base in componentes:
+            datos_A = df_comp[df_comp['Componente'] == comp_base].iloc[0]
+            M_A = datos_A['M (g/mol)']
+            T_cA = datos_A['T_c (K)']
+            V_cA = datos_A['V_c (cm3/mol)']
+            
+            resultados_comp = []
+            
+            for comp_B in componentes:
+                if comp_base == comp_B:
+                    continue 
+                    
+                datos_B = df_comp[df_comp['Componente'] == comp_B].iloc[0]
+                M_B = datos_B['M (g/mol)']
+                T_cB = datos_B['T_c (K)']
+                V_cB = datos_B['V_c (cm3/mol)']
+                
+                # Ejecutar el cálculo
+                D_AB, term_Tc, term_Vc, numerador, denominador = calcular_difusividad_chen_othmer(
+                    T, P, M_A, M_B, T_cA, T_cB, V_cA, V_cB
+                )
+                
+                # Guardar resultados con columnas intermedias para que compares con tu Excel
+                resultados_comp.append({
+                    'Gas (B)': comp_B,
+                    'Término T_c': round(term_Tc, 4),
+                    'Término V_c': round(term_Vc, 4),
+                    'Numerador': round(numerador, 4),
+                    'Denominador': round(denominador, 4),
+                    '🧪 D_AB (cm²/s)': round(D_AB, 6)
+                })
+            
+            st.markdown(f"#### 🟠 Interacciones para **{comp_base}**")
+            df_resultados_comp = pd.DataFrame(resultados_comp)
+            st.dataframe(df_resultados_comp, use_container_width=True, hide_index=True)
 
     # --- PESTAÑA REGLA DE MEZCLADO ---
     with tab3:

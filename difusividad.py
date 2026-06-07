@@ -2,70 +2,7 @@ import streamlit as st
 import pandas as pd
 import numpy as np
 import math
-
-# =====================================================================
-# 🛠️ FUNCIONES MATEMÁTICAS - MÉTODO 1 (Slattery-Bird, 1958)
-# =====================================================================
-
-def calcular_difusividad_slattery_bird_estricto(T, P_bar, M_A, M_B, Tc_A, Tc_B, Pc_bar_A, Pc_bar_B, es_polar=False):
-    """
-    Calcula el coeficiente de difusividad binaria D_AB usando literalmente
-    las ecuaciones 4 a 8 del paper original de Slattery & Bird (1958).
-    Aplica corrección para moléculas polares (Ec. 9).
-    """
-    # 1. Conversión de presión del sistema e individuales a atmósferas
-    P_atm = P_bar / 1.01325
-    Pc_atm_A = Pc_bar_A / 1.01325
-    Pc_atm_B = Pc_bar_B / 1.01325
-    
-    # 2. Reglas de mezclado del paper (Ecuaciones 6, 7 y 8)
-    M_AB = (2.0 * M_A * M_B) / (M_A + M_B)
-    Tc_AB = math.sqrt(Tc_A * Tc_B)
-    Pc_AB = math.sqrt(Pc_atm_A * Pc_atm_B)
-    
-    # 3. Cálculo del factor (p D_AB)_R dependiendo de la polaridad
-    if es_polar:
-        # Ecuación 9: Para mezclas con componentes polares 
-        termino_R = 5.148e-4 * (T / Tc_AB)**2.334
-    else:
-        # Ecuación 4: Para mezclas no polares
-        termino_R = 3.882e-4 * (T / Tc_AB)**1.823
-    
-    # 4. Ecuación 5: Despeje de D_AB
-    numerador = termino_R * (Pc_AB**(2.0/3.0)) * (Tc_AB**(5.0/6.0))
-    denominador = P_atm * math.sqrt(M_AB)
-    
-    D_AB = numerador / denominador
-    
-    # Devolvemos las variables intermedias
-    return D_AB, M_AB, Tc_AB, Pc_AB, termino_R
-
-
-# =====================================================================
-# 🛠️ FUNCIONES MATEMÁTICAS - MÉTODO 2 (Chen y Othmer, 1962)
-# =====================================================================
-
-def calcular_difusividad_chen_othmer(T, P_bar, M_A, M_B, T_cA, T_cB, V_cA, V_cB):
-    """
-    Calcula D_AB usando la correlación de Chen y Othmer (1962).
-    """
-    # Presión convertida a atmósferas
-    P_atm = P_bar / 1.01325 
-    
-    # 1. Numerador
-    numerador = 0.43 * ((T / 100.0)**1.81) * math.sqrt((1.0 / M_A) + (1.0 / M_B))
-    
-    # 2. Términos del denominador para visualización en tabla
-    term_Tc = ((T_cA * T_cB) / 10000.0)**0.1405
-    term_Vc = ((V_cA / 100.0)**0.4 + (V_cB / 100.0)**0.4)**2
-    
-    # Denominador completo
-    denominador = P_atm * term_Tc * term_Vc
-    
-    # 3. Resultado final D_AB
-    D_AB = numerador / denominador
-    
-    return D_AB, term_Tc, term_Vc, numerador, denominador
+import matplotlib.pyplot as plt
 
 
 # =====================================================================
@@ -76,7 +13,7 @@ st.title("🧪 Simulador de Coeficientes de Difusividad Másica")
 
 # --- NAVEGACIÓN LATERAL ---
 st.sidebar.title("Navegación")
-seccion = st.sidebar.radio("Selecciona la Mezcla:", ["💨 Coke Oven Gas", "💧 SoyBean Oil"])
+seccion = st.sidebar.radio("Selecciona la Mezcla:", ["💨 Coke Oven Gas", "💧 Thinner"])
 st.sidebar.markdown("---")
 
 st.sidebar.header("⚙️ Condiciones del Sistema")
@@ -89,6 +26,68 @@ P = st.sidebar.number_input("Presión (bar)", min_value=0.01, max_value=500.0, v
 # =====================================================================
 if seccion == "💨 Coke Oven Gas":
     st.info("📌 Sistema Multicomponente: Coke Oven Gas")
+
+    # =====================================================================
+    # 🛠️ FUNCIONES MATEMÁTICAS - MÉTODO 1 (Slattery-Bird, 1958)
+    # =====================================================================
+    def calcular_difusividad_slattery_bird_estricto(T, P_bar, M_A, M_B, Tc_A, Tc_B, Pc_bar_A, Pc_bar_B, es_polar=False):
+        """
+        Calcula el coeficiente de difusividad binaria D_AB usando literalmente
+        las ecuaciones 4 a 8 del paper original de Slattery & Bird (1958).
+        Aplica corrección para moléculas polares (Ec. 9).
+        """
+        # 1. Conversión de presión del sistema e individuales a atmósferas
+        P_atm = P_bar / 1.01325
+        Pc_atm_A = Pc_bar_A / 1.01325
+        Pc_atm_B = Pc_bar_B / 1.01325
+        
+        # 2. Reglas de mezclado del paper (Ecuaciones 6, 7 y 8)
+        M_AB = (2.0 * M_A * M_B) / (M_A + M_B)
+        Tc_AB = math.sqrt(Tc_A * Tc_B)
+        Pc_AB = math.sqrt(Pc_atm_A * Pc_atm_B)
+        
+        # 3. Cálculo del factor (p D_AB)_R dependiendo de la polaridad
+        if es_polar:
+            # Ecuación 9: Para mezclas con componentes polares 
+            termino_R = 5.148e-4 * (T / Tc_AB)**2.334
+        else:
+            # Ecuación 4: Para mezclas no polares
+            termino_R = 3.882e-4 * (T / Tc_AB)**1.823
+        
+        # 4. Ecuación 5: Despeje de D_AB
+        numerador = termino_R * (Pc_AB**(2.0/3.0)) * (Tc_AB**(5.0/6.0))
+        denominador = P_atm * math.sqrt(M_AB)
+        
+        D_AB = numerador / denominador
+        
+        # Devolvemos las variables intermedias
+        return D_AB, M_AB, Tc_AB, Pc_AB, termino_R
+
+    # =====================================================================
+    # 🛠️ FUNCIONES MATEMÁTICAS - MÉTODO 2 (Chen y Othmer, 1962)
+    # =====================================================================
+    def calcular_difusividad_chen_othmer(T, P_bar, M_A, M_B, T_cA, T_cB, V_cA, V_cB):
+        """
+        Calcula D_AB usando la correlación de Chen y Othmer (1962).
+        """
+        # Presión convertida a atmósferas
+        P_atm = P_bar / 1.01325 
+        
+        # 1. Numerador
+        numerador = 0.43 * ((T / 100.0)**1.81) * math.sqrt((1.0 / M_A) + (1.0 / M_B))
+        
+        # 2. Términos del denominador para visualización en tabla
+        term_Tc = ((T_cA * T_cB) / 10000.0)**0.1405
+        term_Vc = ((V_cA / 100.0)**0.4 + (V_cB / 100.0)**0.4)**2
+        
+        # Denominador completo
+        denominador = P_atm * term_Tc * term_Vc
+        
+        # 3. Resultado final D_AB
+        D_AB = numerador / denominador
+        
+        return D_AB, term_Tc, term_Vc, numerador, denominador
+
 
     # ==========================================
     # 1. BASE DE DATOS DE COMPONENTES 
@@ -107,7 +106,7 @@ if seccion == "💨 Coke Oven Gas":
     # ==========================================
     # 2. PESTAÑAS (TABS) DE TRABAJO
     # ==========================================
-    tab1, tab2, tab3 = st.tabs(["📊 Método 1: Slattery-Bird", "📈 Método 2: Chen-Othmer", "🧩 Regla de Mezclado"])    
+    tab1, tab2, tab3 = st.tabs(["📊 Método 1: Slattery-Bird", "📈 Método 2: Chen-Othmer", "🧩 Regla de Burghardt y Krupiczka, 1975"])    
 
     # --- PESTAÑA MÉTODO 1 (Slattery-Bird) ---
     with tab1:
@@ -225,39 +224,40 @@ if seccion == "💨 Coke Oven Gas":
             df_resultados_comp = pd.DataFrame(resultados_comp)
             st.dataframe(df_resultados_comp, use_container_width=True, hide_index=True)
 
-    # --- PESTAÑA REGLA DE MEZCLADO ---
+    
+    # --- PESTAÑA REGLA DE MEZCLADO (Burghardt y Krupiczka, 1975) ---
     with tab3:
-        st.subheader("Regla de Mezclado Multicomponente (Ley de Blanc)")
+        st.subheader("Difusividad Efectiva (Aproximación de Burghardt y Krupiczka, 1975)")
         st.markdown(f"**Condiciones actuales:** Temperatura = `{T} K` | Presión = `{P} bar`")
         
-        # ---> 1. SECCIÓN DE FÓRMULAS <---
-        with st.expander("📖 Ver fórmula de la Regla de Mezclado"):
-            st.markdown("**Difusividad Efectiva del componente $i$ en la mezcla ($D_{im}$):**")
-            st.latex(r"D_{im} = \frac{1 - y_i}{\sum_{\substack{j=1 \\ j \neq i}}^n \frac{y_j}{D_{ij}}}")
-            st.markdown("*Donde $y_i$ y $y_j$ son las fracciones molares, y $D_{ij}$ es la difusividad binaria de cada par calculada con los métodos anteriores.*")
+        with st.expander("📖 Ver fórmula de Burghardt y Krupiczka"):
+            st.markdown("**Modelo Diagonal para Mezclas Multicomponentes:**")
+            st.latex(r"D_{i, \text{eff}} = \frac{1}{\frac{y_i}{D_{in}} + \sum_{\substack{j=1 \\ j \neq i}}^N \frac{y_j}{D_{ij}}}")
+            st.markdown("*Donde el componente 'n' es el gas portador mayoritario (H₂).*")
         
         st.markdown("---")
         
-        # ---> 2. BARRA DE SELECCIÓN DE MODELO <---
         metodo_mezcla = st.radio(
-            "1️⃣ Selecciona el modelo de interacciones binarias para calcular la mezcla:",
+            "1️⃣ Selecciona el modelo de interacciones binarias:",
             ["Slattery-Bird (1958) - Polar/No Polar", "Chen y Othmer (1962)"],
             horizontal=True
         )
         
-        # Preparamos variables auxiliares
         y_dict = dict(zip(df_comp['Componente'], df_comp['y_i']))
         moleculas_polares = ['H2S', 'H2O', 'NH3', 'SO2']
         resultados_mezcla = []
         
-        # ---> 3. CÁLCULO DE LA TABLA GENERAL A T y P ACTUALES <---
+        gas_portador = 'H2' # Se define H2 como el gas n (solvente/portador)
+        
         for comp_A in componentes:
             y_A = y_dict[comp_A]
             datos_A = df_comp[df_comp['Componente'] == comp_A].iloc[0]
             M_A, Tc_A, Pc_A, VcA = datos_A['M (g/mol)'], datos_A['T_c (K)'], datos_A['P_c (bar)'], datos_A['V_c (cm3/mol)']
             
             suma_denominador = 0.0
+            D_in = 0.0 # Difusividad con el gas portador
             
+            # --- 1. Calcular la sumatoria de los demás gases ---
             for comp_B in componentes:
                 if comp_A == comp_B:
                     continue
@@ -266,87 +266,377 @@ if seccion == "💨 Coke Oven Gas":
                 datos_B = df_comp[df_comp['Componente'] == comp_B].iloc[0]
                 M_B, Tc_B, Pc_B, VcB = datos_B['M (g/mol)'], datos_B['T_c (K)'], datos_B['P_c (bar)'], datos_B['V_c (cm3/mol)']
                 
-                # Usamos el método seleccionado
+                # Calcular D_ij
                 if "Slattery" in metodo_mezcla:
                     es_polar = (comp_A in moleculas_polares) or (comp_B in moleculas_polares)
                     D_AB, _, _, _, _ = calcular_difusividad_slattery_bird_estricto(T, P, M_A, M_B, Tc_A, Tc_B, Pc_A, Pc_B, es_polar)
                 else:
                     D_AB, _, _, _, _ = calcular_difusividad_chen_othmer(T, P, M_A, M_B, Tc_A, Tc_B, VcA, VcB)
-                    
+                
                 suma_denominador += (y_B / D_AB)
+                
+                # Guardamos la difusividad con el portador (n)
+                if comp_B == gas_portador:
+                    D_in = D_AB
             
-            # Aplicamos la Ecuación de Blanc
-            D_im = (1.0 - y_A) / suma_denominador if suma_denominador > 0 else 0
+            # --- 2. Calcular D_in si el componente analizado es el mismo portador (Auto-difusividad) ---
+            if comp_A == gas_portador:
+                if "Slattery" in metodo_mezcla:
+                    es_polar = (comp_A in moleculas_polares)
+                    D_in, _, _, _, _ = calcular_difusividad_slattery_bird_estricto(T, P, M_A, M_A, Tc_A, Tc_A, Pc_A, Pc_A, es_polar)
+                else:
+                    D_in, _, _, _, _ = calcular_difusividad_chen_othmer(T, P, M_A, M_A, Tc_A, Tc_A, VcA, VcA)
+
+            # --- 3. Aplicar Ecuación Burghardt y Krupiczka ---
+            termino_corrector = (y_A / D_in) if D_in > 0 else 0.0
+            D_im = 1.0 / (suma_denominador + termino_corrector)
             
             resultados_mezcla.append({
                 'Componente (i)': comp_A,
                 'Fracción (y_i)': y_A,
-                'Σ (y_j / D_ij)': round(suma_denominador, 4),
-                '🧪 D_im Efectiva (cm²/s)': round(D_im, 6)
+                'Σ (y_j/D_ij)': round(suma_denominador, 4),
+                'Corrector (y_i/D_in)': round(termino_corrector, 4),
+                '🧪 D_eff (cm²/s)': round(D_im, 6)
             })
             
-        st.markdown(f"#### 📋 Tabla de Difusividad Efectiva de cada componente en la mezcla")
+        st.markdown(f"#### 📋 Tabla de Difusividad Efectiva (Método: Burghardt & Krupiczka)")
         df_mezcla = pd.DataFrame(resultados_mezcla)
         st.dataframe(df_mezcla, use_container_width=True, hide_index=True)
+
+        # =====================================================================
+        # 📈 SECCIÓN DE LA GRÁFICA DE DIFUSIVIDAD VS TEMPERATURA
+        # =====================================================================
+        st.markdown("---")
+        st.subheader("📈 Análisis de Sensibilidad: Difusividad vs. Temperatura")
+        st.markdown("Selecciona un componente para ver cómo cambia su difusividad efectiva según la temperatura y comparar ambos métodos binarios.")
+
+        # 1. Selector dinámico del componente a graficar
+        comp_graficar = st.selectbox(
+            "Selecciona el componente para la gráfica:",
+            componentes,
+            index=componentes.index('CH4') if 'CH4' in componentes else 0
+        )
+        
+        # 2. Generar el rango de temperaturas (Ej: de 300K a 1000K con pasos de 25K)
+        rango_T = list(range(300, 1025, 25))
+        
+        # Listas para almacenar los resultados del gráfico
+        deff_slattery = []
+        deff_chen = []
+        
+        gas_portador = 'H2' # Mantenemos H2 como solvente fijo
+        
+        # Datos del componente seleccionado (Componente A)
+        datos_A = df_comp[df_comp['Componente'] == comp_graficar].iloc[0]
+        y_A = y_dict[comp_graficar]
+        M_A, Tc_A, Pc_A, VcA = datos_A['M (g/mol)'], datos_A['T_c (K)'], datos_A['P_c (bar)'], datos_A['V_c (cm3/mol)']
+        
+        # 3. Bucle para calcular la difusividad efectiva a cada temperatura del rango
+        for T_loop in rango_T:
+            
+            # --- CÁLCULO PARA SLATTERY-BIRD ---
+            suma_slattery = 0.0
+            D_in_slattery = 0.0
+            
+            for comp_B in componentes:
+                if comp_graficar == comp_B:
+                    continue
+                y_B = y_dict[comp_B]
+                datos_B = df_comp[df_comp['Componente'] == comp_B].iloc[0]
+                M_B, Tc_B, Pc_B, VcB = datos_B['M (g/mol)'], datos_B['T_c (K)'], datos_B['P_c (bar)'], datos_B['V_c (cm3/mol)']
+                
+                es_polar = (comp_graficar in moleculas_polares) or (comp_B in moleculas_polares)
+                D_AB, _, _, _, _ = calcular_difusividad_slattery_bird_estricto(T_loop, P, M_A, M_B, Tc_A, Tc_B, Pc_A, Pc_B, es_polar)
+                
+                suma_slattery += (y_B / D_AB)
+                if comp_B == gas_portador:
+                    D_in_slattery = D_AB
+                    
+            if comp_graficar == gas_portador:
+                es_polar = (comp_graficar in moleculas_polares)
+                D_in_slattery, _, _, _, _ = calcular_difusividad_slattery_bird_estricto(T_loop, P, M_A, M_A, Tc_A, Tc_A, Pc_A, Pc_A, es_polar)
+                
+            corr_slattery = (y_A / D_in_slattery) if D_in_slattery > 0 else 0.0
+            deff_slattery.append(1.0 / (suma_slattery + corr_slattery))
+            
+            # --- CÁLCULO PARA CHEN-OTHMER ---
+            suma_chen = 0.0
+            D_in_chen = 0.0
+            
+            for comp_B in componentes:
+                if comp_graficar == comp_B:
+                    continue
+                y_B = y_dict[comp_B]
+                datos_B = df_comp[df_comp['Componente'] == comp_B].iloc[0]
+                M_B, Tc_B, Pc_B, VcB = datos_B['M (g/mol)'], datos_B['T_c (K)'], datos_B['P_c (bar)'], datos_B['V_c (cm3/mol)']
+                
+                D_AB, _, _, _, _ = calcular_difusividad_chen_othmer(T_loop, P, M_A, M_B, Tc_A, Tc_B, VcA, VcB)
+                
+                suma_chen += (y_B / D_AB)
+                if comp_B == gas_portador:
+                    D_in_chen = D_AB
+                    
+            if comp_graficar == gas_portador:
+                D_in_chen, _, _, _, _ = calcular_difusividad_chen_othmer(T_loop, P, M_A, M_A, Tc_A, Tc_A, VcA, VcA)
+                
+            corr_chen = (y_A / D_in_chen) if D_in_chen > 0 else 0.0
+            deff_chen.append(1.0 / (suma_chen + corr_chen))
+
+        # 4. Construir el DataFrame para graficar
+        df_grafica = pd.DataFrame({
+            'Temperatura (K)': rango_T,
+            'Slattery-Bird (1958)': deff_slattery,
+            'Chen-Othmer (1962)': deff_chen
+        })
+        
+        # 5. Crear la gráfica estática con Matplotlib
+        import matplotlib.pyplot as plt
+        
+        # Crear la figura y los ejes
+        fig, ax = plt.subplots(figsize=(8, 5))
+        
+        # Graficar Slattery-Bird (Línea sólida azul con marcadores redondos)
+        ax.plot(
+            df_grafica['Temperatura (K)'], 
+            df_grafica['Slattery-Bird (1958)'], 
+            label='Slattery-Bird (1958)', 
+            color='#1f77b4', 
+            marker='o', 
+            linestyle='-',
+            markersize=4
+        )
+        
+        # Graficar Chen-Othmer (Línea discontinua naranja con marcadores cuadrados)
+        ax.plot(
+            df_grafica['Temperatura (K)'], 
+            df_grafica['Chen-Othmer (1962)'], 
+            label='Chen-Othmer (1962)', 
+            color='#ff7f0e', 
+            marker='s', 
+            linestyle='--',
+            markersize=4
+        )
+        
+        # Estilizar la gráfica para que quede tipo artículo científico
+        ax.set_title(f"Difusividad Efectiva vs Temperatura ({comp_graficar})", fontsize=12, fontweight='bold')
+        ax.set_xlabel("Temperatura (K)", fontsize=11)
+        ax.set_ylabel("D_eff (cm²/s)", fontsize=11)
+        ax.grid(True, linestyle='--', alpha=0.6)
+        ax.legend(loc='best', frameon=True, shadow=True)
+        
+        # Mostrar la gráfica en Streamlit
+        st.pyplot(fig)
+
+
+# =====================================================================
+# 💧 SECCIÓN 2: LÍQUIDOS (Thinner)
+# =====================================================================
+elif seccion == "💧 Thinner":
+    st.info("📌 Sistema Multicomponente Líquido: Thinner")
+    
+    # ==========================================
+    # 1. BASE DE DATOS DEL THINNER
+    # ==========================================
+    compuestos = {
+        "Tolueno": {"x": 0.30, "M": 92.14, "V": 106.8, "mu": 0.59, "Hvap": 38.1},
+        "n-Hexano": {"x": 0.25, "M": 86.18, "V": 131.6, "mu": 0.316, "Hvap": 28.9},
+        "Acetona": {"x": 0.15, "M": 58.08, "V": 74.0, "mu": 0.30, "Hvap": 29.1},
+        "Metanol": {"x": 0.10, "M": 32.04, "V": 40.7, "mu": 0.54, "Hvap": 35.2},
+        "Acetato de etilo": {"x": 0.20, "M": 88.11, "V": 98.5, "mu": 0.44, "Hvap": 31.9}
+    }
+    nombres = list(compuestos.keys())
+
+    # =====================================================================
+    # 🛠️ FUNCIONES MATEMÁTICAS (Líquidos)
+    # =====================================================================
+    def calcular_reddy_doraiswamy(T_val, soluto, solvente):
+        V1 = compuestos[soluto]["V"]
+        V2 = compuestos[solvente]["V"]
+        M = compuestos[solvente]["M"]
+        mu = compuestos[solvente]["mu"]
+        
+        relacion = V2 / V1
+        C = 10 if relacion <= 1.5 else 8.5
+        
+        D12 = (C * 1e-8 * (np.sqrt(M) * T_val) / (mu * V1**(1/3) * V2**(1/3)))
+        return D12, relacion, C, V1, V2
+
+    def calcular_sitaraman(T_val, soluto, solvente):
+        Ms = compuestos[solvente]["M"]
+        Vm = compuestos[soluto]["V"]
+        mu = compuestos[solvente]["mu"]
+        Ls = compuestos[solvente]["Hvap"]
+        Lb = compuestos[soluto]["Hvap"]
+        
+        termino = ((Ms**0.5) * (Ls**(1/3)) * T_val) / (mu * (Vm**0.5) * (Lb**0.3))
+        D = 5.4e-8 * (termino**0.93)
+        return D, termino, Ms, Vm, Ls, Lb
+
+    # ==========================================
+    # 2. PESTAÑAS (TABS) DE TRABAJO
+    # ==========================================
+    tab1, tab2, tab3 = st.tabs(["📊 Método 1: Reddy-Doraiswamy", "📈 Método 2: Sitaraman et al.", "🧩 Regla de Mezclado (Darken)"])
+
+    # --- PESTAÑA MÉTODO 1 (Reddy-Doraiswamy) ---
+    with tab1:
+        st.subheader("Cálculo de Difusividad Binaria ($D_{AB}$) - Método de Reddy-Doraiswamy")
+        st.markdown(f"**Condiciones actuales:** Temperatura = `{T} K`")
+        st.markdown("---")
+        
+        with st.expander("📖 Ver fórmula de Reddy-Doraiswamy"):
+            st.latex(r"D_{AB} = \frac{C \times 10^{-8} \sqrt{M_B} \, T}{\mu_B \, V_A^{1/3} V_B^{1/3}}")
+            st.markdown("*Donde $C=10$ si $V_B/V_A \leq 1.5$, y $C=8.5$ en caso contrario.*")
+        
+        for comp_base in nombres:
+            resultados_comp = []
+            
+            for comp_B in nombres:
+                if comp_base == comp_B: continue
+                
+                D_AB, relacion, C_val, V_A, V_B = calcular_reddy_doraiswamy(T, comp_base, comp_B)
+                
+                resultados_comp.append({
+                    'Solvente (B)': comp_B,
+                    'V_A (Soluto)': round(V_A, 2),
+                    'V_B (Solvente)': round(V_B, 2),
+                    'Relación V_B/V_A': round(relacion, 3),
+                    'Constante C': C_val,
+                    '🧪 D_AB (cm²/s)': f"{D_AB:.3e}"
+                })
+                
+            st.markdown(f"#### 🔵 Interacciones como soluto para **{comp_base}**")
+            df_resultados_comp = pd.DataFrame(resultados_comp)
+            st.dataframe(df_resultados_comp, use_container_width=True, hide_index=True)
+
+    # --- PESTAÑA MÉTODO 2 (Sitaraman et al.) ---
+    with tab2:
+        st.subheader("Cálculo de Difusividad Binaria ($D_{AB}$) - Método Sitaraman, Ibrahim y Kuloor")
+        st.markdown(f"**Condiciones actuales:** Temperatura = `{T} K`")
+        st.markdown("---")
+
+        with st.expander("📖 Ver fórmula de Sitaraman et al."):
+            st.latex(r"D_{AB} = 5.4 \times 10^{-8} \left[ \frac{M_B^{0.5} L_B^{1/3} T}{\mu_B V_A^{0.5} L_A^{0.3}} \right]^{0.93}")
+            st.markdown("*Donde $L$ representa el calor latente de vaporización ($H_{vap}$).*")
+
+        for comp_base in nombres:
+            resultados_comp = []
+            
+            for comp_B in nombres:
+                if comp_base == comp_B: continue
+                
+                D_AB, termino, M_B, V_A, L_B, L_A = calcular_sitaraman(T, comp_base, comp_B)
+                
+                resultados_comp.append({
+                    'Solvente (B)': comp_B,
+                    'M_B': round(M_B, 2),
+                    'V_A': round(V_A, 2),
+                    'L_B (Hvap solv)': round(L_B, 2),
+                    'L_A (Hvap soluto)': round(L_A, 2),
+                    'Término base': round(termino, 2),
+                    '🧪 D_AB (cm²/s)': f"{D_AB:.3e}"
+                })
+                
+            st.markdown(f"#### 🟠 Interacciones como soluto para **{comp_base}**")
+            df_resultados_comp = pd.DataFrame(resultados_comp)
+            st.dataframe(df_resultados_comp, use_container_width=True, hide_index=True)
+
+    # --- PESTAÑA REGLA DE MEZCLADO (DARKEN) ---
+    with tab3:
+        st.subheader("Difusividad Efectiva en Mezcla Líquida (Ecuación de Darken)")
+        st.markdown(f"**Condiciones actuales:** Temperatura = `{T} K`")
+        
+        with st.expander("📖 Ver Ecuación de Mezclado (Darken)"):
+            st.latex(r"D_{im} = \frac{1}{\sum_{\substack{j=1 \\ j \neq i}}^n \frac{x_j}{D_{ij}}}")
         
         st.markdown("---")
         
-        # ---> 4. GRÁFICA UNIVERSAL (AMBOS MÉTODOS SIMULTÁNEOS) <---
-        st.markdown("#### 📈 Análisis de Temperatura vs Difusividad Efectiva")
-        st.write("Selecciona un componente para visualizar cómo varía su difusividad efectiva en la mezcla frente a cambios de temperatura (rango de 200 K a 1000 K), comparando ambos métodos a la vez.")
+        metodo_mezcla_liq = st.radio(
+            "1️⃣ Selecciona el modelo de interacciones binarias para la mezcla:",
+            ["Reddy-Doraiswamy", "Sitaraman, Ibrahim y Kuloor"],
+            horizontal=True
+        )
+
+        resultados_mezcla = []
         
-        comp_plot = st.selectbox("2️⃣ Selecciona el componente a analizar en la gráfica:", componentes)
-        
-        # Rango de temperaturas para la gráfica (20 puntos entre 200 y 1000 K)
-        T_array = np.linspace(200.0, 1000.0, 20) 
-        grafica_datos = []
-        
-        y_A_plot = y_dict[comp_plot]
-        datos_A_plot = df_comp[df_comp['Componente'] == comp_plot].iloc[0]
-        
-        # Bucle para barrer las temperaturas y calcular por ambos métodos
-        for t_val in T_array:
-            suma_slattery = 0.0
-            suma_chen = 0.0
+        for comp_A in nombres:
+            x_A = compuestos[comp_A]["x"]
+            suma_denominador = 0.0
             
-            for comp_B in componentes:
-                if comp_plot == comp_B: continue
-                y_B = y_dict[comp_B]
-                datos_B_plot = df_comp[df_comp['Componente'] == comp_B].iloc[0]
+            for comp_B in nombres:
+                if comp_A == comp_B: continue
                 
-                # --- Cálculo Slattery (Línea 1) ---
-                es_polar = (comp_plot in moleculas_polares) or (comp_B in moleculas_polares)
-                D_slat, _, _, _, _ = calcular_difusividad_slattery_bird_estricto(
-                    t_val, P, datos_A_plot['M (g/mol)'], datos_B_plot['M (g/mol)'], 
-                    datos_A_plot['T_c (K)'], datos_B_plot['T_c (K)'], 
-                    datos_A_plot['P_c (bar)'], datos_B_plot['P_c (bar)'], es_polar
-                )
-                suma_slattery += (y_B / D_slat)
+                x_B = compuestos[comp_B]["x"]
                 
-                # --- Cálculo Chen-Othmer (Línea 2) ---
-                D_chen, _, _, _, _ = calcular_difusividad_chen_othmer(
-                    t_val, P, datos_A_plot['M (g/mol)'], datos_B_plot['M (g/mol)'], 
-                    datos_A_plot['T_c (K)'], datos_B_plot['T_c (K)'], 
-                    datos_A_plot['V_c (cm3/mol)'], datos_B_plot['V_c (cm3/mol)']
-                )
-                suma_chen += (y_B / D_chen)
+                if "Reddy" in metodo_mezcla_liq:
+                    D_AB, _, _, _, _ = calcular_reddy_doraiswamy(T, comp_A, comp_B)
+                else:
+                    D_AB, _, _, _, _, _ = calcular_sitaraman(T, comp_A, comp_B)
+                
+                suma_denominador += (x_B / D_AB)
             
-            # Resultados para la temperatura actual
-            D_im_slat = (1.0 - y_A_plot) / suma_slattery
-            D_im_chen = (1.0 - y_A_plot) / suma_chen
+            D_im = 1.0 / suma_denominador if suma_denominador > 0 else 0.0
             
-            grafica_datos.append({
-                'Temperatura (K)': t_val,
-                'Slattery-Bird (1958)': D_im_slat,
-                'Chen-Othmer (1962)': D_im_chen
+            resultados_mezcla.append({
+                'Componente (i)': comp_A,
+                'Fracción (x_i)': x_A,
+                'Σ (x_j/D_ij)': f"{suma_denominador:.3e}",
+                '🧪 D_mezcla (cm²/s)': f"{D_im:.3e}"
             })
             
-        # Proyectar la gráfica en Streamlit
-        df_plot = pd.DataFrame(grafica_datos).set_index('Temperatura (K)')
-        st.line_chart(df_plot, use_container_width=True)
+        st.markdown(f"#### 📋 Tabla de Difusividad Efectiva (Método: {metodo_mezcla_liq})")
+        df_mezcla = pd.DataFrame(resultados_mezcla)
+        st.dataframe(df_mezcla, use_container_width=True, hide_index=True)
 
-# =====================================================================
-# 🔵 SECCIÓN 2: LÍQUIDOS (SoyBean Oil)
-# =====================================================================
-elif seccion == "💧 SoyBean Oil":
-    st.info("📌 Sección reservada para el cálculo en fase líquida.")
+        # =====================================================================
+        # 📈 SECCIÓN DE LA GRÁFICA LÍQUIDA VS TEMPERATURA
+        # =====================================================================
+        st.markdown("---")
+        st.subheader("📈 Análisis de Sensibilidad: Difusividad vs. Temperatura")
+        st.markdown("Selecciona un componente del Thinner para ver cómo cambia su difusividad efectiva según la temperatura y comparar ambos métodos binarios.")
+        
+        comp_graficar_liq = st.selectbox("Selecciona el componente a analizar en la gráfica:", nombres)
+        
+        rango_T_liq = list(range(280, 365, 5))
+        deff_reddy_plot = []
+        deff_sita_plot = []
+        
+        for T_loop in rango_T_liq:
+            suma_reddy_loop = 0.0
+            suma_sita_loop = 0.0
+            
+            for comp_B in nombres:
+                if comp_graficar_liq == comp_B: continue
+                
+                x_B = compuestos[comp_B]["x"]
+                
+                D_R, _, _, _, _ = calcular_reddy_doraiswamy(T_loop, comp_graficar_liq, comp_B)
+                D_S, _, _, _, _, _ = calcular_sitaraman(T_loop, comp_graficar_liq, comp_B)
+                
+                suma_reddy_loop += (x_B / D_R)
+                suma_sita_loop += (x_B / D_S)
+                
+            deff_reddy_plot.append(1.0 / suma_reddy_loop)
+            deff_sita_plot.append(1.0 / suma_sita_loop)
+            
+        df_grafica_liq = pd.DataFrame({
+            'Temperatura (K)': rango_T_liq,
+            'Reddy-Doraiswamy': deff_reddy_plot,
+            'Sitaraman et al.': deff_sita_plot
+        })
+        
+        fig_liq, ax_liq = plt.subplots(figsize=(8, 5))
+        
+        ax_liq.plot(df_grafica_liq['Temperatura (K)'], df_grafica_liq['Reddy-Doraiswamy'], label='Reddy-Doraiswamy', color='#1f77b4', marker='o', linestyle='-', markersize=4)
+        ax_liq.plot(df_grafica_liq['Temperatura (K)'], df_grafica_liq['Sitaraman et al.'], label='Sitaraman et al.', color='#ff7f0e', marker='s', linestyle='--', markersize=4)
+        
+        ax_liq.set_title(f"Difusividad Efectiva vs Temperatura ({comp_graficar_liq} en Thinner)", fontsize=12, fontweight='bold')
+        ax_liq.set_xlabel("Temperatura (K)", fontsize=11)
+        ax_liq.set_ylabel("D_mezcla (cm²/s)", fontsize=11)
+        ax_liq.grid(True, linestyle='--', alpha=0.6)
+        ax_liq.legend(loc='best', frameon=True, shadow=True)
+        
+        st.pyplot(fig_liq)
+
+
+
+        

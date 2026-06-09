@@ -475,7 +475,7 @@ elif seccion == "💧 Thinner":
     # ==========================================
     # 2. PESTAÑAS (TABS) DE TRABAJO
     # ==========================================
-    tab1, tab2, tab3 = st.tabs(["📊 Método 1: Reddy-Doraiswamy", "📈 Método 2: Sitaraman et al.", "🧩 Regla de Mezclado (Darken)"])
+    tab1, tab2, tab3 = st.tabs(["📊 Método 1: Reddy-Doraiswamy", "📈 Método 2: Sitaraman et al.", "🧩 Regla de Mezclado Leffler-Cullinan"])
 
     # --- PESTAÑA MÉTODO 1 (Reddy-Doraiswamy) ---
     with tab1:
@@ -540,13 +540,15 @@ elif seccion == "💧 Thinner":
             df_resultados_comp = pd.DataFrame(resultados_comp)
             st.dataframe(df_resultados_comp, use_container_width=True, hide_index=True)
 
-    # --- PESTAÑA REGLA DE MEZCLADO (DARKEN) ---
+   # --- PESTAÑA REGLA DE MEZCLADO (LEFFLER-CULLINAN) ---
     with tab3:
-        st.subheader("Difusividad Efectiva en Mezcla Líquida (Ecuación de Darken)")
+        st.subheader("Difusividad Efectiva en Mezcla Líquida (Ecuación de Leffler-Cullinan)")
         st.markdown(f"**Condiciones actuales:** Temperatura = `{T} K`")
         
-        with st.expander("📖 Ver Ecuación de Mezclado (Darken)"):
-            st.latex(r"D_{im} = \frac{1}{\sum_{\substack{j=1 \\ j \neq i}}^n \frac{x_j}{D_{ij}}}")
+        with st.expander("📖 Ver Ecuación de Mezclado (Leffler-Cullinan)"):
+            st.latex(r"D_{im} = \frac{1}{\mu_m} \prod_{\substack{j=1 \\ j \neq i}}^n (D_{ij} \cdot \mu_j)^{x_j}")
+            st.markdown(r"Donde $x_j$ son las fracciones molares renormalizadas sin el soluto i: $x_j = x_j^{mezcla} / (1 - x_i)$")
+            st.markdown(r"Y $\mu_m = \exp\left(\sum x_k \ln(\mu_k)\right)$ es la viscosidad de la mezcla estimada por Grunberg-Nissan en cP.")
         
         st.markdown("---")
         
@@ -556,30 +558,56 @@ elif seccion == "💧 Thinner":
             horizontal=True
         )
 
+        # 1. Calcular viscosidad de la mezcla (mu_m) con regla logarítmica (Grunberg-Nissan)
+        import math
+        ln_mu_m = sum(compuestos[k]["x"] * math.log(compuestos[k]["mu"]) for k in nombres)
+        mu_m = math.exp(ln_mu_m)
+        st.info(f"💧 **Viscosidad calculada de la mezcla ($\mu_m$):** `{mu_m:.4f} cP`")
+
         resultados_mezcla = []
         
+        # 2. Bucle principal de Leffler-Cullinan CORREGIDO
         for comp_A in nombres:
             x_A = compuestos[comp_A]["x"]
-            suma_denominador = 0.0
+            producto_numerador = 1.0  # Inicializamos en 1.0 para la productoria
+            
+            # Renormalizar x_j para los solventes: suma de fracciones sin i
+            sum_x_solventes = 1.0 - x_A
+            
+            # Evitar división por cero si x_A = 1
+            if sum_x_solventes < 1e-9:
+                resultados_mezcla.append({
+                    'Componente (i)': comp_A,
+                    'Fracción (x_i)': x_A,
+                    'Π (Dij·μj)^xj': "N/A",
+                    '🧪 D_mezcla (cm²/s)': "N/A"
+                })
+                continue
             
             for comp_B in nombres:
-                if comp_A == comp_B: continue
+                if comp_A == comp_B: 
+                    continue
                 
-                x_B = compuestos[comp_B]["x"]
+                # CORRECCIÓN CLAVE 1: usar x_j renormalizado
+                x_B_original = compuestos[comp_B]["x"]
+                x_B_renormalizado = x_B_original / sum_x_solventes
+                
+                mu_B = compuestos[comp_B]["mu"]
                 
                 if "Reddy" in metodo_mezcla_liq:
                     D_AB, _, _, _, _ = calcular_reddy_doraiswamy(T, comp_A, comp_B)
                 else:
                     D_AB, _, _, _, _, _ = calcular_sitaraman(T, comp_A, comp_B)
                 
-                suma_denominador += (x_B / D_AB)
+                # CORRECCIÓN CLAVE 2: Acumular (*=) y elevar a la potencia (**)
+                producto_numerador *= (D_AB * mu_B) ** x_B_renormalizado
             
-            D_im = 1.0 / suma_denominador if suma_denominador > 0 else 0.0
+            D_im = producto_numerador / mu_m if mu_m > 0 else 0.0
             
             resultados_mezcla.append({
                 'Componente (i)': comp_A,
                 'Fracción (x_i)': x_A,
-                'Σ (x_j/D_ij)': f"{suma_denominador:.3e}",
+                'Π (Dij·μj)^xj': f"{producto_numerador:.3e}",
                 '🧪 D_mezcla (cm²/s)': f"{D_im:.3e}"
             })
             
@@ -592,7 +620,7 @@ elif seccion == "💧 Thinner":
         # =====================================================================
         st.markdown("---")
         st.subheader("📈 Análisis de Sensibilidad: Difusividad vs. Temperatura")
-        st.markdown("Selecciona un componente del Thinner para ver cómo cambia su difusividad efectiva según la temperatura y comparar ambos métodos binarios.")
+        st.markdown("Selecciona un componente del Thinner para ver cómo cambia su difusividad efectiva (Leffler-Cullinan) según la temperatura.")
         
         comp_graficar_liq = st.selectbox("Selecciona el componente a analizar en la gráfica:", nombres)
         
@@ -600,23 +628,37 @@ elif seccion == "💧 Thinner":
         deff_reddy_plot = []
         deff_sita_plot = []
         
+        # Preparar la renormalización para el componente de la gráfica
+        x_A_graf = compuestos[comp_graficar_liq]["x"]
+        sum_x_solventes_graf = 1.0 - x_A_graf
+        
         for T_loop in rango_T_liq:
-            suma_reddy_loop = 0.0
-            suma_sita_loop = 0.0
+            producto_reddy_loop = 1.0
+            producto_sita_loop = 1.0
             
-            for comp_B in nombres:
-                if comp_graficar_liq == comp_B: continue
-                
-                x_B = compuestos[comp_B]["x"]
-                
-                D_R, _, _, _, _ = calcular_reddy_doraiswamy(T_loop, comp_graficar_liq, comp_B)
-                D_S, _, _, _, _, _ = calcular_sitaraman(T_loop, comp_graficar_liq, comp_B)
-                
-                suma_reddy_loop += (x_B / D_R)
-                suma_sita_loop += (x_B / D_S)
-                
-            deff_reddy_plot.append(1.0 / suma_reddy_loop)
-            deff_sita_plot.append(1.0 / suma_sita_loop)
+            # Solo graficamos si el componente no es puro (evitar error div 0)
+            if sum_x_solventes_graf > 1e-9:
+                for comp_B in nombres:
+                    if comp_graficar_liq == comp_B: continue
+                    
+                    x_B_original = compuestos[comp_B]["x"]
+                    # CORRECCIÓN CLAVE 3: Usar fracciones renormalizadas en la gráfica
+                    x_B_renormalizado = x_B_original / sum_x_solventes_graf
+                    mu_B = compuestos[comp_B]["mu"]
+                    
+                    D_R, _, _, _, _ = calcular_reddy_doraiswamy(T_loop, comp_graficar_liq, comp_B)
+                    D_S, _, _, _, _, _ = calcular_sitaraman(T_loop, comp_graficar_liq, comp_B)
+                    
+                    # Productorias para la gráfica usando el exponente renormalizado
+                    producto_reddy_loop *= (D_R * mu_B) ** x_B_renormalizado
+                    producto_sita_loop *= (D_S * mu_B) ** x_B_renormalizado
+                    
+                # Calcular la difusividad efectiva final y guardarla
+                deff_reddy_plot.append(producto_reddy_loop / mu_m)
+                deff_sita_plot.append(producto_sita_loop / mu_m)
+            else:
+                deff_reddy_plot.append(0.0)
+                deff_sita_plot.append(0.0)
             
         df_grafica_liq = pd.DataFrame({
             'Temperatura (K)': rango_T_liq,
@@ -629,14 +671,13 @@ elif seccion == "💧 Thinner":
         ax_liq.plot(df_grafica_liq['Temperatura (K)'], df_grafica_liq['Reddy-Doraiswamy'], label='Reddy-Doraiswamy', color='#1f77b4', marker='o', linestyle='-', markersize=4)
         ax_liq.plot(df_grafica_liq['Temperatura (K)'], df_grafica_liq['Sitaraman et al.'], label='Sitaraman et al.', color='#ff7f0e', marker='s', linestyle='--', markersize=4)
         
-        ax_liq.set_title(f"Difusividad Efectiva vs Temperatura ({comp_graficar_liq} en Thinner)", fontsize=12, fontweight='bold')
+        ax_liq.set_title(f"Difusividad Efectiva (Leffler-Cullinan) vs Temperatura\n({comp_graficar_liq} en Thinner)", fontsize=12, fontweight='bold')
         ax_liq.set_xlabel("Temperatura (K)", fontsize=11)
         ax_liq.set_ylabel("D_mezcla (cm²/s)", fontsize=11)
         ax_liq.grid(True, linestyle='--', alpha=0.6)
         ax_liq.legend(loc='best', frameon=True, shadow=True)
         
         st.pyplot(fig_liq)
-
 
 
         

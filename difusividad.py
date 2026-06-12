@@ -41,7 +41,7 @@ if seccion == "💨 Coke Oven Gas":
         Pc_atm_A = Pc_bar_A / 1.01325
         Pc_atm_B = Pc_bar_B / 1.01325
         
-        # 2. Reglas de mezclado del paper (Ecuaciones 6, 7 y 8)
+        # 2. Reglas de mezclado del paper 
         M_AB = (2.0 * M_A * M_B) / (M_A + M_B)
         Tc_AB = math.sqrt(Tc_A * Tc_B)
         Pc_AB = math.sqrt(Pc_atm_A * Pc_atm_B)
@@ -98,7 +98,7 @@ if seccion == "💨 Coke Oven Gas":
         'y_i': [0.55, 0.25, 0.06, 0.03, 0.04, 0.02, 0.015, 0.005, 0.03],
         'T_c (K)': [33.145, 190.564, 132.86, 304.1282, 126.192, 282.35, 305.322, 364.211, 373.1],
         'P_c (bar)': [13.68, 45.99, 34.99, 73.83, 34.0, 50.4, 48.72, 46.65, 89.63],
-        'V_c (cm3/mol)': [64.2, 98.6, 93.1, 94.0, 89.2, 131.0, 145.5, 181.0, 97.7] # Volúmenes críticos V_c
+        'V_c (cm3/mol)': [64.2, 98.6, 93.1, 94.0, 89.2, 131.0, 145.5, 181.0, 97.7]
     }
     df_comp = pd.DataFrame(datos_componentes)
     componentes = df_comp['Componente'].tolist()
@@ -132,7 +132,7 @@ if seccion == "💨 Coke Oven Gas":
             st.markdown("*Nota: En el código, la Ec. 5 se despeja matemáticamente para hallar $\mathscr{D}_{AB}$.*")
         # ---> FIN DE LA SECCIÓN DE FÓRMULAS <---
 
-        # Definimos nuestra lista de moléculas polares (Puedes agregar agua u otros aquí a futuro)
+        # Definimos nuestra lista de moléculas polares
         moleculas_polares = ['H2S', 'H2O', 'NH3', 'SO2']
 
         for comp_base in componentes:
@@ -210,7 +210,7 @@ if seccion == "💨 Coke Oven Gas":
                     T, P, M_A, M_B, T_cA, T_cB, V_cA, V_cB
                 )
                 
-                # Guardar resultados con columnas intermedias para que compares con tu Excel
+                # Guardar resultados con columnas intermedias
                 resultados_comp.append({
                     'Gas (B)': comp_B,
                     'Término T_c': round(term_Tc, 4),
@@ -317,7 +317,7 @@ if seccion == "💨 Coke Oven Gas":
             index=componentes.index('CH4') if 'CH4' in componentes else 0
         )
         
-        # 2. Generar el rango de temperaturas (Ej: de 300K a 1000K con pasos de 25K)
+        # 2. Generar el rango de temperaturas
         rango_T = list(range(300, 1025, 25))
         
         # Listas para almacenar los resultados del gráfico
@@ -395,7 +395,7 @@ if seccion == "💨 Coke Oven Gas":
         # Crear la figura y los ejes
         fig, ax = plt.subplots(figsize=(8, 5))
         
-        # Graficar Slattery-Bird (Línea sólida azul con marcadores redondos)
+        # Graficar Slattery-Bird 
         ax.plot(
             df_grafica['Temperatura (K)'], 
             df_grafica['Slattery-Bird (1958)'], 
@@ -406,7 +406,7 @@ if seccion == "💨 Coke Oven Gas":
             markersize=4
         )
         
-        # Graficar Chen-Othmer (Línea discontinua naranja con marcadores cuadrados)
+        # Graficar Chen-Othmer 
         ax.plot(
             df_grafica['Temperatura (K)'], 
             df_grafica['Chen-Othmer (1962)'], 
@@ -417,7 +417,7 @@ if seccion == "💨 Coke Oven Gas":
             markersize=4
         )
         
-        # Estilizar la gráfica para que quede tipo artículo científico
+        # Estilizar la gráfica
         ax.set_title(f"Difusividad Efectiva vs Temperatura ({comp_graficar})", fontsize=12, fontweight='bold')
         ax.set_xlabel("Temperatura (K)", fontsize=11)
         ax.set_ylabel("D_eff (cm²/s)", fontsize=11)
@@ -566,7 +566,7 @@ elif seccion == "💧 Thinner":
 
         resultados_mezcla = []
         
-        # 2. Bucle principal de Leffler-Cullinan CORREGIDO
+        # 2. Bucle principal de Leffler-Cullinan 
         for comp_A in nombres:
             x_A = compuestos[comp_A]["x"]
             producto_numerador = 1.0  # Inicializamos en 1.0 para la productoria
@@ -588,7 +588,6 @@ elif seccion == "💧 Thinner":
                 if comp_A == comp_B: 
                     continue
                 
-                # CORRECCIÓN CLAVE 1: usar x_j renormalizado
                 x_B_original = compuestos[comp_B]["x"]
                 x_B_renormalizado = x_B_original / sum_x_solventes
                 
@@ -599,7 +598,6 @@ elif seccion == "💧 Thinner":
                 else:
                     D_AB, _, _, _, _, _ = calcular_sitaraman(T, comp_A, comp_B)
                 
-                # CORRECCIÓN CLAVE 2: Acumular (*=) y elevar a la potencia (**)
                 producto_numerador *= (D_AB * mu_B) ** x_B_renormalizado
             
             D_im = producto_numerador / mu_m if mu_m > 0 else 0.0
@@ -642,7 +640,6 @@ elif seccion == "💧 Thinner":
                     if comp_graficar_liq == comp_B: continue
                     
                     x_B_original = compuestos[comp_B]["x"]
-                    # CORRECCIÓN CLAVE 3: Usar fracciones renormalizadas en la gráfica
                     x_B_renormalizado = x_B_original / sum_x_solventes_graf
                     mu_B = compuestos[comp_B]["mu"]
                     
